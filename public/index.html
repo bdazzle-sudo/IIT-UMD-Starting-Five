@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maryland Terrapins Basketball Roster</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-dark bg-danger mb-4 shadow-sm">
+    <div class="container">
+      <span class="navbar-brand fw-bold">🐢 Maryland Terrapins — 50-Year Basketball Database</span>
+    </div>
+  </nav>
+
+  <div class="container">
+    <!-- Action Buttons & Random Starting 5 Section -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+          <h4 class="mb-0">Lineup & Roster Controls</h4>
+          <div class="d-flex gap-2">
+            <button class="btn btn-dark" onclick="generateStartingFive()">🏀 Generate Random Starting 5</button>
+            <button class="btn btn-outline-secondary" onclick="loadPlayers()">🔄 Refresh Full Roster</button>
+          </div>
+        </div>
+        <div id="starting-five-container" class="row g-2"></div>
+      </div>
+    </div>
+
+    <!-- Add / Update Player Form -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-header bg-white fw-bold" id="form-title">Add New Player</div>
+      <div class="card-body">
+        <form id="player-form" class="row g-3" onsubmit="handleFormSubmit(event)">
+          <input type="hidden" id="edit-player-id" />
+          <div class="col-md-4">
+            <input type="text" id="first-name" class="form-control" placeholder="First Name (e.g., Len)" required />
+          </div>
+          <div class="col-md-4">
+            <input type="text" id="last-name" class="form-control" placeholder="Last Name (e.g., Bias)" required />
+          </div>
+          <div class="col-md-2">
+            <select id="position" class="form-select" required>
+              <option value="">Position...</option>
+              <option value="PG">PG (Point Guard)</option>
+              <option value="SG">SG (Shooting Guard)</option>
+              <option value="SF">SF (Small Forward)</option>
+              <option value="PF">PF (Power Forward)</option>
+              <option value="C">C (Center)</option>
+            </select>
+          </div>
+          <div class="col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-danger w-100" id="submit-btn">Add</button>
+            <button type="button" class="btn btn-secondary d-none" id="cancel-btn" onclick="resetForm()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Full Roster Table -->
+    <div class="card shadow-sm mb-5">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-bold">All Players in Database</span>
+        <span class="badge bg-secondary" id="player-count">0 Players</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-striped table-hover mb-0 align-middle">
+          <thead class="table-dark">
+            <tr>
+              <th>ID</th>
+              <th>First Name</th>
+              <th>Last Name</th>
+              <th>Position</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="players-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Load all players on page load
+    document.addEventListener('DOMContentLoaded', loadPlayers);
+
+    async function loadPlayers() {
+      const res = await fetch('/api/players');
+      const players = await res.json();
+      document.getElementById('player-count').textContent = `${players.length} Players`;
+
+      const tbody = document.getElementById('players-table-body');
+      tbody.innerHTML = players.map(p => `
+        <tr>
+          <td>${p.player_id}</td>
+          <td>${p.first_name}</td>
+          <td>${p.last_name}</td>
+          <td><span class="badge bg-danger">${p.position}</span></td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-primary me-1" onclick="startEdit(${p.player_id}, '${p.first_name.replace(/'/g, "\\'")}', '${p.last_name.replace(/'/g, "\\'")}', '${p.position}')">Edit</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="deletePlayer(${p.player_id})">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function generateStartingFive() {
+      const res = await fetch('/api/players/random-team');
+      const team = await res.json();
+      const container = document.getElementById('starting-five-container');
+      container.innerHTML = team.map(p => `
+        <div class="col">
+          <div class="border rounded p-2 text-center bg-warning-subtle">
+            <div class="badge bg-dark mb-1">${p.position}</div>
+            <div class="fw-bold">${p.first_name} ${p.last_name}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-player-id').value;
+      const payload = {
+        first_name: document.getElementById('first-name').value.trim(),
+        last_name: document.getElementById('last-name').value.trim(),
+        position: document.getElementById('position').value
+      };
+
+      if (id) {
+        await fetch(`/api/players/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } else {
+        await fetch('/api/players', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
+
+      resetForm();
+      loadPlayers();
+    }
+
+    function startEdit(id, firstName, lastName, position) {
+      document.getElementById('edit-player-id').value = id;
+      document.getElementById('first-name').value = firstName;
+      document.getElementById('last-name').value = lastName;
+      document.getElementById('position').value = position;
+      document.getElementById('form-title').textContent = `Updating Player #${id}`;
+      document.getElementById('submit-btn').textContent = 'Update';
+      document.getElementById('cancel-btn').classList.remove('d-none');
+    }
+
+    function resetForm() {
+      document.getElementById('player-form').reset();
+      document.getElementById('edit-player-id').value = '';
+      document.getElementById('form-title').textContent = 'Add New Player';
+      document.getElementById('submit-btn').textContent = 'Add';
+      document.getElementById('cancel-btn').classList.add('d-none');
+    }
+
+    async function deletePlayer(id) {
+      if (!confirm('Delete this player from the database?')) return;
+      await fetch(`/api/players/${id}`, { method: 'DELETE' });
+      loadPlayers();
+    }
+  </script>
+</body>
+</html>
